@@ -2121,6 +2121,10 @@ func (o *Orchestrator) startEnforcerWhenReady(ctx context.Context, opts StartOpt
 			}
 		}
 	}
+	if err := o.updateStaleBinary(ctx, enforcerCfg, DownloadOptions{}, nil); err != nil {
+		enforcerMon.SetInitializing(false)
+		return err
+	}
 
 	// Race guard: if enforcer is already in pm.processes (e.g. enforcerMon
 	// briefly reports not connected during a transient RPC blip but the
@@ -2497,7 +2501,7 @@ func (o *Orchestrator) awaitBinaryOnDisk(
 		if err := <-prefetched; err != nil {
 			return err
 		}
-		return o.updateStaleSidechain(ctx, config, opts, ch)
+		return o.updateStaleBinary(ctx, config, DownloadOptions{ForceBackend: opts.ForceBackend}, ch)
 	}
 
 	ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("downloading %s...", config.DisplayName)}
@@ -2508,34 +2512,42 @@ func (o *Orchestrator) awaitBinaryOnDisk(
 	if err := forwardDownload(downloadCh, ch, "downloading-"+config.Name); err != nil {
 		return err
 	}
-	return o.updateStaleSidechain(ctx, config, opts, ch)
+	return o.updateStaleBinary(ctx, config, DownloadOptions{ForceBackend: opts.ForceBackend}, ch)
 }
 
 // updateBeforeStart reports whether a start must first install a newer build:
-// an old sidechain build refuses the flags the launch path gives it.
-func updateBeforeStart(cfg BinaryConfig, running bool, check ReleaseCheck, checked bool) bool {
-	return cfg.ChainLayer == 2 && !running && checked && check.UpdateAvailable()
+// an old build refuses the flags the launch path gives it, or the chain.
+func updateBeforeStart(running bool, check ReleaseCheck, checked bool) bool {
+	return !running && checked && check.UpdateAvailable()
 }
 
-// updateStaleSidechain installs the newest published build of a stopped
-// sidechain before it starts.
-func (o *Orchestrator) updateStaleSidechain(ctx context.Context, config BinaryConfig, opts StartOpts, ch chan<- StartupProgress) error {
-	if o.releases == nil {
+// updateStaleBinary installs the newest published build of a stopped binary
+// before it starts. A nil ch gets no progress.
+func (o *Orchestrator) updateStaleBinary(ctx context.Context, config BinaryConfig, dlOpts DownloadOptions, ch chan<- StartupProgress) error {
+	// UpdateECashNode owns Core: after a failed update it starts the old build again.
+	if o.releases == nil || config.IsMainchainCore() || o.process.AppRuns.Hosts(config.Name) {
 		return nil
 	}
 	network := o.CurrentNetwork()
-	dlOpts := DownloadOptions{ForceBackend: opts.ForceBackend}
 	check, checked := o.releases.CheckDownloads(config, network, dlOpts)
-	if !updateBeforeStart(config, o.process.IsRunning(config.Name), check, checked) {
+	if !updateBeforeStart(o.process.IsRunning(config.Name), check, checked) {
 		return nil
 	}
 	o.log.Info().Str("binary", config.Name).Time("published", check.Remote).Time("installed", check.Local).
-		Msg("updating the sidechain before it starts")
-	ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("updating %s...", config.DisplayName)}
+		Msg("updating the binary before it starts")
 	downloadCh, err := o.download.DownloadWithOptions(ctx, config, network, true, dlOpts)
 	if err != nil {
 		return fmt.Errorf("update %s: %w", config.Name, err)
 	}
+	if ch == nil {
+		for p := range downloadCh {
+			if p.Error != nil {
+				return fmt.Errorf("update %s: %w", config.Name, p.Error)
+			}
+		}
+		return nil
+	}
+	ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("updating %s...", config.DisplayName)}
 	if err := forwardDownload(downloadCh, ch, "downloading-"+config.Name); err != nil {
 		return fmt.Errorf("update %s: %w", config.Name, err)
 	}
