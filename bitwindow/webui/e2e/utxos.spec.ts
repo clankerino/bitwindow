@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -16,7 +17,7 @@ async function signIn(page: Page): Promise<string> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
@@ -40,6 +41,7 @@ test('a coin freezes and unfreezes with the wallet password', async ({ page }) =
   const session = await signIn(page);
   const before = await frozenCoins(page, session);
   try {
+    await openTab(page, 'Wallet');
     await page.getByRole('link', { name: 'UTXOs' }).click();
     const rows = page.getByRole('table').getByRole('row');
     const row = rows.nth(1);

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openMenuItem } from './shell';
+import { openMenuItem, openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -19,7 +19,7 @@ async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
 }
 
 async function withPassword(scope: Locator, button: string, wrongText: string) {
@@ -44,7 +44,8 @@ async function noKeyLeft(page: Page, key: string) {
 test('creates, funds, cashes and deletes a check', async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page);
-  await page.getByRole('link', { name: 'Send/Receive' }).click();
+  await openTab(page, 'Wallet');
+  await page.getByRole('link', { name: 'Send', exact: true }).click();
   await page.getByRole('link', { name: 'Checks', exact: true }).click();
   await expect(page).toHaveURL(/\/checks$/);
   const create = page.getByRole('button', { name: /^Create (New Check|Your First Check)$/ });
