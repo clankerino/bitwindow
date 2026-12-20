@@ -68,11 +68,7 @@ class MarketCard extends StatelessWidget {
 
   bool get _isBinary => market.outcomeCount == 2;
 
-  /// The only decision of the market, when it asks for a number.
-  MarketDimension? get _scale {
-    final dimensions = detail?.dimensions ?? const <MarketDimension>[];
-    return dimensions.length == 1 && dimensions.first.kind == MarketDimensionKind.scaled ? dimensions.first : null;
-  }
+  MarketDimension? get _scale => detail?.scale;
 
   MarketOutcome? get _yesOutcome {
     final outcomes = _outcomes;
@@ -172,6 +168,7 @@ class _CardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final scale = this.scale;
     final expected = yes == null ? null : scale?.scaleValue(yes!.currentPrice);
 
     return Row(
@@ -182,12 +179,12 @@ class _CardHeader extends StatelessWidget {
         Expanded(
           child: SailText.primary14(market.title, bold: true, maxLines: 2, overflow: TextOverflow.ellipsis),
         ),
-        if (expected != null) ...[
+        if (scale != null && expected != null) ...[
           const SizedBox(width: SailStyleValues.padding12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              SailText.primary20(formatScaleValue(expected), bold: true),
+              SailText.primary20(scale.formatScaleValue(expected), bold: true),
               SailText.secondary12('expected'),
             ],
           ),

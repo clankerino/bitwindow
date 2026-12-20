@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:sidechain_core/bitcoin.dart';
 import 'package:truthcoin/models/market.dart';
 
@@ -646,11 +648,18 @@ class MarketDimension {
     final min = scaleMin, max = scaleMax;
     return min == null || max == null ? null : min + upperPrice * (max - min);
   }
-}
 
-/// A scale value without needless decimals: 42, 3.5.
-String formatScaleValue(double value) =>
-    value == value.roundToDouble() ? value.toInt().toString() : value.toStringAsFixed(1);
+  /// The value on the scale that [price] of the share at [coordinate] stands for.
+  double? scaleValueAt(int coordinate, double price) => scaleValue(coordinate == 1 ? price : 1 - price);
+
+  /// [value] with the decimals the scale range needs and no trailing zeros: 7440, 4.37, 0.0086.
+  String formatScaleValue(double value) {
+    final range = (scaleMax ?? 0) - (scaleMin ?? 0);
+    final decimals = range <= 0 ? 1 : (2 - (log(range) / ln10).floor()).clamp(0, 8);
+    final text = value.toStringAsFixed(decimals);
+    return text.contains('.') ? text.replaceFirst(RegExp(r'\.?0+$'), '') : text;
+  }
+}
 
 String _scaleBound(Object? value) {
   if (value is! num) return '?';
@@ -752,6 +761,10 @@ class MarketData {
   MarketState get marketState => MarketState.fromString(state);
   bool get isTrading => marketState == MarketState.trading;
   bool get isResolved => marketState == MarketState.ossified;
+
+  /// The only decision of the market, when it asks for a number.
+  MarketDimension? get scale =>
+      dimensions.length == 1 && dimensions.first.kind == MarketDimensionKind.scaled ? dimensions.first : null;
   String get tradingFeePercent => '${(tradingFee * 100).toStringAsFixed(2)}%';
   String get shortId => marketId.length > 8 ? marketId.substring(0, 8) : marketId;
 }
