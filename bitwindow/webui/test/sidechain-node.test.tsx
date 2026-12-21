@@ -19,7 +19,7 @@ afterEach(cleanup);
 const binary = (fields: Parameters<typeof create<typeof BinaryStatusMsgSchema>>[1]) =>
   create(BinaryStatusMsgSchema, { name: 'thunder', displayName: 'Thunder', chainLayer: 2, slot: 9, port: 6009, ...fields });
 
-type Call = { method: string; name: string; force?: boolean };
+type Call = { method: string; name: string; force?: boolean; forceBackend?: boolean };
 
 function orchestrator(calls: Call[]) {
   const record = (method: string) => (req: { name: string; force?: boolean }) => {
@@ -28,7 +28,11 @@ function orchestrator(calls: Call[]) {
   };
   return createRouterTransport(({ service }) => {
     service(OrchestratorService, {
-      startBinary: record('start'),
+      startBinary: record('startBinary'),
+      startWithL1: (req) => {
+        calls.push({ method: 'start', name: req.target, ...(req.forceBackend ? { forceBackend: true } : {}) });
+        return {};
+      },
       stopBinary: record('stop'),
       downloadBinary: record('download'),
       getBinaryVersion: () => ({ version: '0.14.2', binaryPath: '/data/assets/bin/thunder' }),
@@ -82,6 +86,33 @@ describe('NodeDialog', () => {
     expect(calls).toEqual([{ method: 'download', name: 'sidepot' }]);
   });
 
+  it('starts the bare node of a sidechain, not its app window', async () => {
+    const calls: Call[] = [];
+    render(
+      <RpcProvider transport={orchestrator(calls)}>
+        <NodeDialog binary={binary({ downloaded: true })} kind="start" downloads={new Map()} onClose={() => {}} />
+      </RpcProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(calls).toEqual([{ method: 'start', name: 'thunder', forceBackend: true }]));
+  });
+
+  it('starts a layer-1 node with a plain start', async () => {
+    const calls: Call[] = [];
+    render(
+      <RpcProvider transport={orchestrator(calls)}>
+        <NodeDialog
+          binary={binary({ name: 'enforcer', displayName: 'Enforcer', chainLayer: 1, downloaded: true })}
+          kind="start"
+          downloads={new Map()}
+          onClose={() => {}}
+        />
+      </RpcProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(calls).toEqual([{ method: 'startBinary', name: 'enforcer' }]));
+  });
+
   it('downloads a Layer Two Labs chain with no warning', () => {
     render(
       <RpcProvider transport={orchestrator([])}>
@@ -116,6 +147,7 @@ describe('NodeDialog', () => {
     rerender(view(new Map()));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls.map((c) => c.method)).toEqual(['stop', 'download', 'start']);
+    expect(calls[2]).toMatchObject({ forceBackend: true });
   });
 
   it('restarts a node that starts up, after a download that shows no progress', async () => {

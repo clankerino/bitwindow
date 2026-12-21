@@ -1,13 +1,24 @@
+import type { Client } from '@connectrpc/connect';
 import {
   type BinaryStatusMsg,
   BinaryType,
   type ChainSync,
   MainchainSyncPhase,
+  type OrchestratorService,
   SidechainType,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { groupThousands } from '@/lib/format';
 import type { Tone } from '@/lib/l1';
 import { sha256Hex } from '@/lib/sha256';
+
+/** Starts a node. A sidechain starts as a bare node with its L1, never as its app window. */
+export async function startNode(orchestrator: Client<typeof OrchestratorService>, binary: BinaryStatusMsg): Promise<void> {
+  if (binary.chainLayer === 2) {
+    await orchestrator.startWithL1({ target: binary.name, forceBackend: true });
+    return;
+  }
+  await orchestrator.startBinary({ name: binary.name });
+}
 
 /** The fee a sidechain takes from a deposit, in sats. */
 export const sidechainDepositFeeSats = 1000n;

@@ -299,8 +299,8 @@ describe('chain sheet actions', () => {
         calls.push(`download ${req.name}`);
         return {};
       },
-      startBinary: (req) => {
-        calls.push(`start ${req.name}`);
+      startWithL1: (req) => {
+        calls.push(`start ${req.target}${req.forceBackend ? ' backend' : ''}`);
         throw new ConnectError('bitwindowd is busy', Code.Unavailable);
       },
     });
@@ -323,7 +323,7 @@ describe('chain sheet actions', () => {
     await waitFor(() => expect(calls).toEqual(['download bitassets']));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Start BitNames' }));
     expect(await within(sheet).findByText(/bitwindowd is busy/)).toBeTruthy();
-    expect(calls).toEqual(['download bitassets', 'start bitnames']);
+    expect(calls).toEqual(['download bitassets', 'start bitnames backend']);
     expect(screen.getByRole('dialog', { name: 'Chains' })).toBeTruthy();
     expect(nav.push).not.toHaveBeenCalled();
   });

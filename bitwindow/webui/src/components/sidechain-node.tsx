@@ -19,6 +19,7 @@ import {
   madeByLayerTwoLabs,
   progressPercent,
   shortHash,
+  startNode,
 } from '@/lib/sidechains';
 
 export type NodeActionKind = 'start' | 'stop' | 'download' | 'update';
@@ -107,14 +108,13 @@ export function NodeDialog({
       onClose();
       return;
     }
-    orchestrator
-      .startBinary({ name: binary.name })
+    startNode(orchestrator, binary)
       .then(onClose)
       .catch((err) => {
         setError(`Could not update ${name}: ${errorText(err)}`);
         setBusy(false);
       });
-  }, [update, finished, orchestrator, queryClient, binary.name, name, onClose]);
+  }, [update, finished, orchestrator, queryClient, binary, name, onClose]);
 
   const submit = async () => {
     setBusy(true);
@@ -123,7 +123,7 @@ export function NodeDialog({
       if (kind === 'stop') {
         await orchestrator.stopBinary({ name: binary.name });
       } else if (kind === 'start') {
-        await orchestrator.startBinary({ name: binary.name });
+        await startNode(orchestrator, binary);
       } else if (kind === 'download') {
         await orchestrator.downloadBinary({ name: binary.name });
       } else {

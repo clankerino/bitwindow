@@ -34,6 +34,7 @@ import {
   l1Connected,
   nodeStatus,
   railChains,
+  startNode,
 } from '@/lib/sidechains';
 
 const tabIcons: Record<PhoneTab, typeof HouseIcon> = {
@@ -202,7 +203,7 @@ function OtherChainRow({ binary, download }: { binary: BinaryStatusMsg; download
       if (action === 'download') {
         await orchestrator.downloadBinary({ name: binary.name });
       } else {
-        await orchestrator.startBinary({ name: binary.name });
+        await startNode(orchestrator, binary);
       }
     } catch (err) {
       setError(errorText(err));
