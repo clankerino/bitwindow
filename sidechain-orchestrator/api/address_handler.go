@@ -38,7 +38,8 @@ type AddressChain interface {
 
 // AddressHandler serves AddressService from the wallet chain source.
 type AddressHandler struct {
-	chain AddressChain
+	chain   AddressChain
+	thunder ThunderNode
 }
 
 // NewAddressHandler builds an AddressHandler on chain.

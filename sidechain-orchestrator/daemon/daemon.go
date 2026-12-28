@@ -582,7 +582,8 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	explorerHandler.SetCoreCaller(handler.RawCoreCall)
 	explorerrpc.RegisterExplorerServiceHandler(rpcServer, explorerHandler)
 	mempoolrpc.RegisterMempoolServiceHandler(rpcServer, api.NewMempoolHandler(orch.ChainData().Mempool()))
-	rpc.RegisterAddressServiceHandler(rpcServer, api.NewAddressHandler(chainSource))
+	addressHandler := api.NewAddressHandler(chainSource)
+	rpc.RegisterAddressServiceHandler(rpcServer, addressHandler)
 
 	walletrpc.RegisterWalletManagerServiceHandler(rpcServer, walletHandler)
 
@@ -668,6 +669,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		case "thunder":
 			h := thundersvc.NewHandlerWithIndex(proxy, thunderEsploraURL, deposits(depositMaturityBlocks))
 			thunderrpc.RegisterThunderServiceHandler(sidechainServer, h)
+			addressHandler.SetThunder(proxy)
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
 		case "bitnames":
