@@ -26,9 +26,27 @@ export function parseGatewayUrl(mode: AppMode, text: string | undefined): string
   return url.origin;
 }
 
+const walletNetworks = ['ecash', 'mainnet', 'signet', 'testnet', 'regtest'] as const;
+
+export type WalletNetworkName = (typeof walletNetworks)[number];
+
+/** The L1 network of the browser wallet. Default eCash. */
+export function parseWalletNetwork(text: string | undefined): WalletNetworkName {
+  if (text === undefined || text === '') {
+    return 'ecash';
+  }
+  const name = walletNetworks.find((n) => n === text);
+  if (!name) {
+    throw new Error(`NEXT_PUBLIC_WALLET_NETWORK must be one of ${walletNetworks.join(', ')}, not "${text}"`);
+  }
+  return name;
+}
+
 export const appMode: AppMode = parseMode(process.env.NEXT_PUBLIC_BITWINDOW_MODE);
 
 export const gatewayUrl: string = parseGatewayUrl(appMode, process.env.NEXT_PUBLIC_GATEWAY_URL);
+
+export const walletNetworkName: WalletNetworkName = parseWalletNetwork(process.env.NEXT_PUBLIC_WALLET_NETWORK);
 
 export const publicMode = appMode === 'public';
 

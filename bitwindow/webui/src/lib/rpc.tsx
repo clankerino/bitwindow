@@ -7,6 +7,9 @@ import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { browserSession, gatewayTransport } from '@/lib/browser-session';
+import { publicMode } from '@/lib/mode';
+import { unlockPath } from '@/lib/onboarding';
 import { logout } from '@/lib/session';
 import { clearSession, readSession } from '@/lib/token';
 import { createAppTransport, keepAlive } from '@/lib/transport';
@@ -55,6 +58,12 @@ export function RpcProvider({
     () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
   );
   const signOut = useCallback(async () => {
+    if (publicMode) {
+      browserSession().lock();
+      queryClient.clear();
+      router.replace(unlockPath);
+      return;
+    }
     const session = readSession();
     try {
       if (session) {
@@ -67,6 +76,10 @@ export function RpcProvider({
     }
   }, [queryClient, router]);
   const [transports] = useState<Transports>(() => {
+    if (publicMode) {
+      const gateway = gatewayTransport();
+      return { drivechaind: transport ?? gateway, bitwindowd: bitwindowdTransport ?? transport ?? gateway };
+    }
     const built = buildTransports(() => {
       void signOut().catch(() => {});
     });
@@ -92,6 +105,11 @@ function useTransports(): Transports {
 /** The transport of the drivechaind listener. */
 export function useDrivechaindTransport(): Transport {
   return useTransports().drivechaind;
+}
+
+/** The transport of the bitwindowd listener. */
+export function useBitwindowdTransport(): Transport {
+  return useTransports().bitwindowd;
 }
 
 /** A client for a drivechaind service. */

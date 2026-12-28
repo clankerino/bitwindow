@@ -1,12 +1,19 @@
 'use client';
 
+import { create } from '@bufbuild/protobuf';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
-import { type BinaryStatusMsg, type GetSyncStatusResponse, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import {
+  type BinaryStatusMsg,
+  GetDatadirNetworkResponseSchema,
+  type GetSyncStatusResponse,
+  OrchestratorService,
+} from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type GetBalanceResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { groupTransactions } from '@/lib/l1';
+import { publicMode, walletNetworkName } from '@/lib/mode';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { type DownloadProgress, sidechainName } from '@/lib/sidechains';
 import { useStream } from '@/lib/stream';
@@ -42,7 +49,13 @@ export function useNetwork() {
   const orchestrator = useClient(OrchestratorService);
   const query = useQuery({
     queryKey: keys.network,
-    queryFn: () => orchestrator.getDatadirNetwork({}),
+    queryFn: async () =>
+      publicMode
+        ? create(GetDatadirNetworkResponseSchema, {
+            selectedId: walletNetworkName,
+            selectedName: tickerForNetwork(walletNetworkName).name,
+          })
+        : orchestrator.getDatadirNetwork({}),
     staleTime: Infinity,
   });
   const id = query.data?.selectedId ?? '';
