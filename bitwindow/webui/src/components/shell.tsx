@@ -184,7 +184,7 @@ export function ModernLayout({
 }) {
   const params = useSearchParams();
   const chainName = path === '/chain' ? (params.get('name') ?? '') : '';
-  const place = navPlace(path, chainName);
+  const place = navPlace(path, chainName, path === '/chain' ? (params.get('page') ?? '') : '');
   const phone = usePhone();
   const depth = useHistoryDepth(path);
   const network = useNetwork();

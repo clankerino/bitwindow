@@ -1,5 +1,5 @@
 import { walletPath } from '@/lib/l1';
-import { pageInMode } from '@/lib/mode';
+import { pageInMode, publicMode } from '@/lib/mode';
 import { chainPath } from '@/lib/sidechains';
 
 export const morePath = '/more';
@@ -10,8 +10,13 @@ export type ShellPage = 'home' | 'activity' | 'more';
 
 export type NavLink = { id: ShellPage; label: string; href: string };
 
+/** The Activity page of a sidechain. */
+export function chainActivityPath(chain: string): string {
+  return `${chainPath(chain)}&page=activity`;
+}
+
 /** The pages of a chain in the side nav and the phone tab bar. The chain is "" for L1. */
-export function chainPages(chain: string): NavLink[] {
+export function chainPages(chain: string, activity = publicMode): NavLink[] {
   if (chain === '') {
     return [
       { id: 'home', label: 'Home', href: '/' },
@@ -21,6 +26,7 @@ export function chainPages(chain: string): NavLink[] {
   }
   return [
     { id: 'home', label: 'Home', href: chainPath(chain) },
+    ...(activity ? [{ id: 'activity' as const, label: 'Activity', href: chainActivityPath(chain) }] : []),
     { id: 'more', label: 'More', href: morePath },
   ];
 }
@@ -30,9 +36,9 @@ export type NavPlace = { chain: string; drivechain: boolean; page: ShellPage | n
 
 const homePaths = ['/send', '/receive'];
 
-export function navPlace(path: string, chainName: string): NavPlace {
+export function navPlace(path: string, chainName: string, chainPage = ''): NavPlace {
   if (path === '/chain') {
-    return { chain: chainName, drivechain: false, page: 'home', tab: true };
+    return { chain: chainName, drivechain: false, page: chainPage === 'activity' ? 'activity' : 'home', tab: true };
   }
   if (path === drivechainPath) {
     return { chain: '', drivechain: true, page: null, tab: true };

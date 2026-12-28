@@ -134,6 +134,12 @@ describe('nav lib', () => {
     expect(navPlace('/more', '')).toEqual({ chain: '', drivechain: false, page: 'more', tab: true });
     expect(navPlace('/sidechains', '')).toEqual({ chain: '', drivechain: true, page: null, tab: true });
     expect(navPlace('/chain', 'thunder')).toEqual({ chain: 'thunder', drivechain: false, page: 'home', tab: true });
+    expect(navPlace('/chain', 'thunder', 'activity')).toEqual({
+      chain: 'thunder',
+      drivechain: false,
+      page: 'activity',
+      tab: true,
+    });
     expect(navPlace('/send', '')).toEqual({ chain: '', drivechain: false, page: 'home', tab: false });
     expect(navPlace('/utxos', '')).toEqual({ chain: '', drivechain: false, page: 'more', tab: false });
     expect(navPlace('/sidechains/withdrawal-admin', '')).toEqual({ chain: '', drivechain: true, page: null, tab: false });
@@ -154,6 +160,11 @@ describe('nav lib', () => {
     ]);
     expect(chainPages('thunder').map((t) => [t.label, t.href])).toEqual([
       ['Home', '/chain?name=thunder'],
+      ['More', '/more'],
+    ]);
+    expect(chainPages('thunder', true).map((t) => [t.label, t.href])).toEqual([
+      ['Home', '/chain?name=thunder'],
+      ['Activity', '/chain?name=thunder&page=activity'],
       ['More', '/more'],
     ]);
   });

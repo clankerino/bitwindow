@@ -19,7 +19,8 @@ describe('build mode', () => {
   });
 
   it('reads the wallet network, eCash by default', () => {
-    expect(parseWalletNetwork(undefined)).toBe('ecash');
+    expect(parseWalletNetwork(undefined)).toBe('signet');
+    expect(parseWalletNetwork('ecash')).toBe('ecash');
     expect(parseWalletNetwork('signet')).toBe('signet');
     expect(() => parseWalletNetwork('litecoin')).toThrow('NEXT_PUBLIC_WALLET_NETWORK');
   });

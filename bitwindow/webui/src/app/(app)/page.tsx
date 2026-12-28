@@ -1,5 +1,6 @@
 import { Overview } from '@/components/homepage';
-import { NodeHome, PublicHome } from '@/components/wallet-pages';
+import { PublicHome } from '@/components/public-home';
+import { NodeHome } from '@/components/wallet-pages';
 import { publicMode } from '@/lib/mode';
 
 export default function HomePage() {

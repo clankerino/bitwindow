@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ChainPage } from '@/components/chain';
-import { PublicChainPage } from '@/components/wallet-pages';
+import { PublicChainPage } from '@/components/public-thunder';
 import { publicMode } from '@/lib/mode';
 
 export const metadata: Metadata = { title: 'Sidechain · BitWindow' };

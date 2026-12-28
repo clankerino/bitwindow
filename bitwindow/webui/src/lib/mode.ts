@@ -30,10 +30,10 @@ const walletNetworks = ['ecash', 'mainnet', 'signet', 'testnet', 'regtest'] as c
 
 export type WalletNetworkName = (typeof walletNetworks)[number];
 
-/** The L1 network of the browser wallet. Default eCash. */
+/** The L1 network of the browser wallet. Default signet. */
 export function parseWalletNetwork(text: string | undefined): WalletNetworkName {
   if (text === undefined || text === '') {
-    return 'ecash';
+    return 'signet';
   }
   const name = walletNetworks.find((n) => n === text);
   if (!name) {

@@ -203,7 +203,7 @@ export function StackedDetail({ label, value }: { label: string; value: string }
 
 export function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
   return (
-    <label htmlFor={htmlFor} className="mb-2 block text-[12px] font-semibold">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-[14px] text-ink-2">
       {children}
     </label>
   );
@@ -218,13 +218,13 @@ export function TextInput({
   return (
     <div
       className={cx(
-        'flex h-10 items-center rounded-card bg-sunken pr-3 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60',
+        'flex h-[52px] items-center rounded-[14px] bg-canvas pr-3 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent/60',
         className,
       )}
     >
       {leading}
       <input
-        className="h-full min-w-0 flex-1 bg-transparent px-4 text-[16px] text-ink outline-none sm:text-[14px]"
+        className="h-full min-w-0 flex-1 bg-transparent px-4 text-[16px] text-ink outline-none"
         autoComplete="off"
         spellCheck={false}
         {...rest}

@@ -2,23 +2,31 @@
 
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
-import { ArrowDownIcon, PlusIcon } from '@/components/icons';
+import { ArrowDownIcon, CopyIcon, FileTextIcon, PlusIcon, RestartIcon, StackIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { MnemonicGrid } from '@/components/mnemonic-grid';
-import { ModernStep, StepButton, StepRow } from '@/components/modern-step';
-import { FieldLabel, SecretInput, TextInput } from '@/components/ui';
+import { ModernStep, StepButton, StepRoundButton, StepRow, StepStatus } from '@/components/modern-step';
+import { Select } from '@/components/news-parts';
+import { FieldLabel, SecretInput } from '@/components/ui';
 import { browserSession } from '@/lib/browser-session';
 import { publicMode } from '@/lib/mode';
 import {
-  confirmIndexes,
   createPath,
+  importStatus,
+  importValid,
+  newPhrase,
   passwordError,
   phraseWords,
+  reenterMatches,
+  reenterStatus,
   restorePath,
+  spreadImport,
+  spreadReenter,
   unlockPath,
   welcomePath,
-  wrongWord,
+  wordCounts,
 } from '@/lib/onboarding';
+import { usePhone } from '@/lib/phone';
 import { useBrowserState } from '@/lib/wallet-hooks';
 import { WrongPassword } from '@/lib/wallet';
 
@@ -96,24 +104,22 @@ function PasswordFields({
   );
 }
 
-/** The first page of public mode with no wallet: create one, or restore one. */
+/** The first page of public mode with no wallet: create one, or paste a seed phrase. */
 export function WelcomePage() {
   const router = useRouter();
+  const phone = usePhone();
   return (
     <Gate want="none">
-      <ModernStep
-        title="Set Up Your Wallet"
-        text="The keys stay in this browser. The server never sees them and holds no coins."
-      >
+      <ModernStep title="Set Up Your Wallet">
         <StepRow
           icon={<PlusIcon size={18} />}
           title="Create a Wallet"
-          subtitle="New recovery phrase in this browser"
+          subtitle={`New seed phrase on this ${phone ? 'phone' : 'computer'}`}
           onClick={() => router.push(createPath)}
         />
         <StepRow
           icon={<ArrowDownIcon size={18} />}
-          title="Restore a Wallet"
+          title="Paste a Seed Phrase"
           subtitle="12 or 24 words"
           onClick={() => router.push(restorePath)}
         />
@@ -122,136 +128,21 @@ export function WelcomePage() {
   );
 }
 
-type CreateStep = { step: 'password' } | { step: 'words'; mnemonic: string } | { step: 'confirm'; mnemonic: string };
-
-/** Creates a wallet: a password, the 12 words, then a check of three of them. */
-export function CreateWalletPage() {
+/** Seals the phrase with a new password and opens the wallet. */
+function PasswordStep({ words, onBack }: { words: string[]; onBack: () => void }) {
   const router = useRouter();
-  const [state, setState] = useState<CreateStep>({ step: 'password' });
-  const [password, setPassword] = useState('');
-  const [repeat, setRepeat] = useState('');
-  const [indexes] = useState(() => confirmIndexes(12));
-  const [answers, setAnswers] = useState(['', '', '']);
-  const [busy, setBusy] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-    } catch (err) {
-      setError(walletErrorText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (state.step === 'password') {
-    const invalid = passwordError(password, repeat);
-    return (
-      <Gate want="none" stay={creating}>
-        <ModernStep
-          title="Choose a Password"
-          text="The password seals the recovery phrase in this browser. You need it each time you open the wallet."
-          onBack={() => router.replace(welcomePath)}
-          error={error ?? (password && repeat ? invalid : null)}
-          onSubmit={() => {
-            if (!invalid) {
-              setCreating(true);
-              void run(async () => setState({ step: 'words', mnemonic: await browserSession().create(password) }));
-            }
-          }}
-          buttons={
-            <StepButton type="submit" busy={busy} disabled={invalid !== null}>
-              Create Wallet
-            </StepButton>
-          }
-        >
-          <PasswordFields password={password} repeat={repeat} onPassword={setPassword} onRepeat={setRepeat} />
-        </ModernStep>
-      </Gate>
-    );
-  }
-  if (state.step === 'words') {
-    return (
-      <ModernStep
-        title="Write Down Your Recovery Phrase"
-        text="These 12 words are the only way to get the coins back. Keep them on paper, away from this computer."
-        onSubmit={() => setState({ step: 'confirm', mnemonic: state.mnemonic })}
-        buttons={<StepButton type="submit">I Wrote Them Down</StepButton>}
-      >
-        <MnemonicGrid words={state.mnemonic.split(' ')} />
-      </ModernStep>
-    );
-  }
-  const filled = answers.every((a) => a.trim() !== '');
-  return (
-    <ModernStep
-      title="Check Your Words"
-      text="Type the words at these places in your recovery phrase."
-      onBack={() => setState({ step: 'words', mnemonic: state.mnemonic })}
-      error={error}
-      onSubmit={() => {
-        const wrong = wrongWord(state.mnemonic, indexes, answers);
-        if (wrong !== null) {
-          setError(`Word ${wrong + 1} does not match your recovery phrase`);
-          return;
-        }
-        void run(async () => {
-          await browserSession().unlock(password);
-          router.replace('/');
-        });
-      }}
-      buttons={
-        <StepButton type="submit" busy={busy} disabled={!filled}>
-          Open Wallet
-        </StepButton>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        {indexes.map((index, i) => (
-          <div key={index}>
-            <FieldLabel htmlFor={`word-${index}`}>{`Word ${index + 1}`}</FieldLabel>
-            <TextInput
-              id={`word-${index}`}
-              autoCapitalize="none"
-              value={answers[i]}
-              onChange={(e) => setAnswers(answers.map((a, j) => (j === i ? e.target.value : a)))}
-            />
-          </div>
-        ))}
-      </div>
-    </ModernStep>
-  );
-}
-
-/** Restores a wallet from its recovery phrase. */
-export function RestoreWalletPage() {
-  const router = useRouter();
-  const [count, setCount] = useState(12);
-  const [words, setWords] = useState<string[]>(() => Array(12).fill(''));
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const setWord = (index: number, value: string) => {
-    const pasted = phraseWords(value);
-    if (pasted.length === 12 || pasted.length === 24) {
-      setCount(pasted.length);
-      setWords(pasted);
-      return;
-    }
-    setWords(words.map((w, i) => (i === index ? value.trim().toLowerCase() : w)));
-  };
-  const invalid = words.some((w) => w === '') ? 'Fill in every word' : passwordError(password, repeat);
-  const other = count === 12 ? 24 : 12;
+  const invalid = passwordError(password, repeat);
   return (
-    <Gate want="none">
+    <Gate want="none" stay={busy}>
       <ModernStep
-        title="Enter Your Recovery Phrase"
-        text="Paste the whole phrase into the first box, or fill them one by one."
-        onBack={() => router.replace(welcomePath)}
+        title="Choose a Password"
+        text="The password seals the seed phrase in this browser. You need it each time you open the wallet."
+        onBack={onBack}
+        locked={busy}
         error={error ?? (password && repeat ? invalid : null)}
         onSubmit={() => {
           if (invalid) {
@@ -269,24 +160,178 @@ export function RestoreWalletPage() {
         }}
         buttons={
           <StepButton type="submit" busy={busy} disabled={invalid !== null}>
-            Restore Wallet
+            Create Wallet
           </StepButton>
         }
       >
-        <MnemonicGrid fields={words} onChange={setWord} />
-        <button
-          type="button"
-          className="mt-3 self-start text-[14px] font-semibold"
-          onClick={() => {
-            setCount(other);
-            setWords(Array(other).fill(''));
-          }}
+        <PasswordFields password={password} repeat={repeat} onPassword={setPassword} onRepeat={setRepeat} />
+      </ModernStep>
+    </Gate>
+  );
+}
+
+type CreateStep = 'words' | 'reenter' | 'password';
+
+/** Creates a wallet: the seed phrase, a check of the written words, then a password. */
+export function CreateWalletPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<CreateStep>('words');
+  const [words, setWords] = useState(() => newPhrase(12));
+  const [reentered, setReentered] = useState<string[]>([]);
+  const [checked, setChecked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const other = words.length === 12 ? 24 : 12;
+
+  if (step === 'password') {
+    return <PasswordStep words={words} onBack={() => setStep(checked ? 'reenter' : 'words')} />;
+  }
+  if (step === 'reenter') {
+    const filled = reentered.some((w) => w.trim() !== '');
+    return (
+      <Gate want="none">
+        <ModernStep
+          title="Re-enter Your Words"
+          text="Paste the whole phrase into the first box, or type them one by one."
+          onBack={() => setStep('words')}
+          buttons={
+            <StepButton
+              disabled={!filled || !reenterMatches(words, reentered)}
+              onClick={() => {
+                setChecked(true);
+                setStep('password');
+              }}
+            >
+              Continue
+            </StepButton>
+          }
         >
-          {`Use ${other} Words`}
-        </button>
-        <div className="mt-4">
-          <PasswordFields password={password} repeat={repeat} onPassword={setPassword} onRepeat={setRepeat} />
+          <MnemonicGrid
+            fields={reentered}
+            onChange={(i, value) => setReentered(spreadReenter(reentered, i, value))}
+          />
+          <div className="mt-3">
+            <StepStatus {...reenterStatus(words, reentered)} />
+          </div>
+        </ModernStep>
+      </Gate>
+    );
+  }
+  return (
+    <Gate want="none">
+      <ModernStep
+        title="Write Down Your Seed Phrase"
+        onBack={() => router.replace(welcomePath)}
+        error={error}
+        actions={
+          <StepRoundButton
+            label="Copy Mnemonic for Backup"
+            onClick={() => {
+              navigator.clipboard.writeText(words.join(' ')).catch((err: unknown) => setError(errorText(err)));
+            }}
+          >
+            <CopyIcon size={18} />
+          </StepRoundButton>
+        }
+        buttons={
+          <>
+            <StepButton
+              onClick={() => {
+                setReentered(Array<string>(words.length).fill(''));
+                setStep('reenter');
+              }}
+            >
+              Re-enter Words
+            </StepButton>
+            <StepButton
+              secondary
+              onClick={() => {
+                setChecked(false);
+                setStep('password');
+              }}
+            >
+              Continue Without Backup
+            </StepButton>
+          </>
+        }
+      >
+        <MnemonicGrid words={words} />
+        <div className="h-2" />
+        <StepRow
+          icon={<RestartIcon size={18} />}
+          title="Generate Random"
+          subtitle="New words from this device"
+          onClick={() => setWords(newPhrase(words.length === 24 ? 24 : 12))}
+        />
+        <StepRow
+          icon={<StackIcon size={18} />}
+          title={`Use ${other} Words`}
+          onClick={() => setWords(newPhrase(other))}
+        />
+      </ModernStep>
+    </Gate>
+  );
+}
+
+/** Restores a wallet from a pasted seed phrase, then seals it with a password. */
+export function RestoreWalletPage() {
+  const router = useRouter();
+  const [fields, setFields] = useState<string[]>(() => Array<string>(12).fill(''));
+  const [pasteError, setPasteError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [password, setPassword] = useState(false);
+  const spread = (index: number, value: string) => {
+    const next = spreadImport(fields, index, value);
+    setFields(next.fields);
+    setPasteError(next.pasteError);
+  };
+  if (password) {
+    return <PasswordStep words={phraseWords(fields.join(' '))} onBack={() => setPassword(false)} />;
+  }
+  return (
+    <Gate want="none">
+      <ModernStep
+        title="Enter Your Seed Phrase"
+        text="Paste the whole phrase into the first box, or fill them one by one."
+        onBack={() => router.replace(welcomePath)}
+        error={error}
+        buttons={
+          <StepButton disabled={!importValid(fields)} onClick={() => setPassword(true)}>
+            Continue
+          </StepButton>
+        }
+      >
+        <Select
+          label="Word Count"
+          value={fields.length}
+          options={wordCounts.map((count) => ({ value: count, label: `${count} Words` }))}
+          onChange={(count) => {
+            setPasteError(null);
+            setFields(Array.from({ length: count }, (_, i) => fields[i] ?? ''));
+          }}
+        />
+        <div className="h-2" />
+        <MnemonicGrid fields={fields} onChange={spread} />
+        <div className="mt-3">
+          <StepStatus {...importStatus(fields, pasteError)} />
         </div>
+        <div className="h-1" />
+        <StepRow
+          icon={<FileTextIcon size={18} />}
+          title="Paste from Clipboard"
+          onClick={() => {
+            navigator.clipboard
+              .readText()
+              .then((text) => {
+                if (text.trim() === '') {
+                  setError('Clipboard is empty');
+                  return;
+                }
+                setError(null);
+                spread(0, text);
+              })
+              .catch((err: unknown) => setError(errorText(err)));
+          }}
+        />
       </ModernStep>
     </Gate>
   );
@@ -311,7 +356,7 @@ export function UnlockPage() {
       <Gate want="locked">
         <ModernStep
           title="Wipe This Wallet?"
-          text="Nobody can open the wallet without its password. Wipe it from this browser, then restore it with the recovery phrase."
+          text="Nobody can open the wallet without its password. Wipe it from this browser, then paste its seed phrase again."
           onBack={() => setForgot(false)}
           error={error}
           buttons={
@@ -327,7 +372,6 @@ export function UnlockPage() {
     <Gate want="locked">
       <ModernStep
         title="Unlock Your Wallet"
-        text="Enter the password of the wallet in this browser."
         error={error}
         onSubmit={() =>
           run(async () => {

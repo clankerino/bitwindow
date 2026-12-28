@@ -86,55 +86,72 @@ afterEach(() => {
 });
 
 describe('public onboarding', () => {
-  it('offers create and restore when the browser has no wallet', async () => {
+  it('offers create and paste when the browser has no wallet', async () => {
     await newSession();
     show(<WelcomePage />);
     fireEvent.click(await screen.findByRole('button', { name: /Create a Wallet/ }));
     expect(nav.push).toHaveBeenCalledWith('/welcome/create');
-    fireEvent.click(screen.getByRole('button', { name: /Restore a Wallet/ }));
+    expect(screen.getByText('New seed phrase on this computer')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Paste a Seed Phrase/ }));
     expect(nav.push).toHaveBeenCalledWith('/welcome/restore');
   });
 
-  it('creates a wallet, shows the 12 words and opens it after a check of three words', async () => {
+  it('creates a wallet from the written words after they are typed again', async () => {
     const session = await newSession();
     show(<CreateWalletPage />);
+    await screen.findByText('Write Down Your Seed Phrase');
+    fireEvent.click(screen.getByRole('button', { name: 'Use 24 Words' }));
+    expect(screen.getAllByTestId('mnemonic-word')).toHaveLength(24);
+    fireEvent.click(screen.getByRole('button', { name: 'Use 12 Words' }));
+    const words = screen.getAllByTestId('mnemonic-word').map((w) => w.textContent ?? '');
+    expect(words).toHaveLength(12);
+    expect(session.state().kind).toBe('none');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Re-enter Words' }));
+    await screen.findByText('Re-enter Your Words');
+    const fields = screen.getAllByLabelText(/^Word \d+$/);
+    expect(fields).toHaveLength(12);
+    fireEvent.change(fields[0], { target: { value: ['x', ...words.slice(1)].join(' ') } });
+    expect(await screen.findByText('Word 1 does not match your backup')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(fields[0], { target: { value: words.join(' ') } });
+    expect(await screen.findByText('12 of 12 entered')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await screen.findByText('Choose a Password');
     type('Password', 'password1');
     type('Repeat password', 'password2');
     expect(await screen.findByText('The passwords are not the same')).toBeTruthy();
     type('Repeat password', 'password1');
     fireEvent.click(screen.getByRole('button', { name: 'Create Wallet' }));
-    await screen.findByText('Write Down Your Recovery Phrase');
-    const mnemonic = await session.exportMnemonic('password1');
-    const words = mnemonic.split(' ');
-    for (const w of words) {
-      expect(screen.getAllByText(w).length).toBeGreaterThan(0);
-    }
-    expect(session.state().kind).toBe('locked');
-    expect(nav.replace).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'I Wrote Them Down' }));
-    const fields = await screen.findAllByLabelText(/^Word \d+$/);
-    expect(fields).toHaveLength(3);
-    for (const field of fields) {
-      fireEvent.change(field, { target: { value: 'wrong' } });
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Open Wallet' }));
-    expect(await screen.findByText(/does not match your recovery phrase/)).toBeTruthy();
-    for (const field of fields) {
-      const n = Number((field.getAttribute('id') ?? '').replace('word-', ''));
-      fireEvent.change(field, { target: { value: words[n] } });
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Open Wallet' }));
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'));
     expect(session.state().kind).toBe('unlocked');
+    expect(await session.exportMnemonic('password1')).toBe(words.join(' '));
+  });
+
+  it('creates a wallet with no backup check', async () => {
+    const session = await newSession();
+    show(<CreateWalletPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue Without Backup' }));
+    type('Password', 'password1');
+    type('Repeat password', 'password1');
+    fireEvent.click(screen.getByRole('button', { name: 'Create Wallet' }));
+    await waitFor(() => expect(session.state().kind).toBe('unlocked'));
   });
 
   it('restores a pasted phrase', async () => {
     const session = await newSession();
     show(<RestoreWalletPage />);
-    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: testMnemonic } });
+    expect(await screen.findByText('0 of 12 words entered')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Word Count'), { target: { value: '24' } });
+    expect(screen.getAllByLabelText(/^Word \d+$/)).toHaveLength(24);
+    fireEvent.change(screen.getByLabelText('Word 1'), { target: { value: testMnemonic } });
+    expect(await screen.findByText('Valid checksum')).toBeTruthy();
+    expect(screen.getAllByLabelText(/^Word \d+$/)).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     type('Password', 'password1');
     type('Repeat password', 'password1');
-    fireEvent.click(screen.getByRole('button', { name: 'Restore Wallet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create Wallet' }));
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'));
     expect(await session.exportMnemonic('password1')).toBe(testMnemonic);
   });
