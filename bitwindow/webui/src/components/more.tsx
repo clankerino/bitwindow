@@ -62,8 +62,18 @@ export const menuEntries: MenuEntry[] = [
 const groups: MenuGroup[] = ['Wallet', 'Node', 'Tools', 'BitWindow'];
 
 /** The menu entries of this mode. Mining shows only on a network that can mine. Public mode has no sign out. */
+const noMining = () => undefined;
+
+/** The mining kind of the node. Public mode has no mining. */
+const useMining: typeof useMiningKind = publicMode ? noMining : useMiningKind;
+
+const noBinaries = () => ({ data: undefined });
+
+/** The binaries of the node. Public mode has none. */
+const useNodeBinaries: () => { data?: ReturnType<typeof useBinaries>['data'] } = publicMode ? noBinaries : useBinaries;
+
 export function useMenuEntries(): MenuEntry[] {
-  const mining = useMiningKind() != null;
+  const mining = useMining() != null;
   return menuEntries.filter(
     (e) =>
       (e.href === undefined ? !publicMode : e.external || pageInMode(e.href.split('?')[0])) &&
@@ -105,7 +115,7 @@ export function enforcerHeight(s?: Sync, l1?: Sync): string {
 export function useNetworkFacts(): { label: string; value: string }[] {
   const network = useNetwork();
   const status = useSync().data;
-  const running = sidechainBinaries(useBinaries().data ?? []).filter((b) => b.connected);
+  const running = sidechainBinaries(useNodeBinaries().data ?? []).filter((b) => b.connected);
   return [
     { label: 'Network', value: network.name || '…' },
     { label: 'L1 blocks', value: height(status?.mainchain) },

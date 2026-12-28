@@ -23,7 +23,8 @@ import { NewBlockButton } from '@/components/mining-regtest';
 import { useMenuEntries, useNetworkFacts } from '@/components/more';
 import { NotificationBell } from '@/components/notifications';
 import { Button, cx, StatusDot } from '@/components/ui';
-import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { create } from '@bufbuild/protobuf';
+import { type BinaryStatusMsg, BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import type { Tone } from '@/lib/l1';
 import { walletPath } from '@/lib/l1';
 import { publicMode } from '@/lib/mode';
@@ -42,6 +43,18 @@ import {
   nodeStatus as chainNodeStatus,
   railChains,
 } from '@/lib/sidechains';
+
+const publicChainList = [create(BinaryStatusMsgSchema, { name: 'thunder', displayName: 'Thunder', chainLayer: 2, slot: 9 })];
+
+/** The chains of the nav: the chains of public mode, or those of the node split as the rail does. */
+function chainLists(binaries: BinaryStatusMsg[] | null, chain: string, slots: Set<number> | null) {
+  return publicMode ? { yours: publicChainList, others: [] } : railChains(binaries, chain, slots);
+}
+
+const noDownloads = () => new Map<number, DownloadProgress>();
+
+/** The live downloads of the node. Public mode has no downloads. */
+const useDownloads: () => ReturnType<typeof useDownloadsStream> = publicMode ? noDownloads : useDownloadsStream;
 
 const pageIcons: Record<ShellPage, typeof HouseIcon> = { home: HouseIcon, activity: ClockIcon, more: DotsIcon };
 
@@ -114,8 +127,8 @@ function L1Tile({ selected, tone }: { selected: boolean; tone: Tone | null }) {
   return <ChainTile selected={selected} tone={tone} icon={<L1Icon symbol={network.ticker.symbol} size={18} />} />;
 }
 
-function chainTone(b: BinaryStatusMsg): Tone {
-  return chainNodeStatus(b).tone;
+function chainTone(b: BinaryStatusMsg): Tone | null {
+  return publicMode ? null : chainNodeStatus(b).tone;
 }
 
 function NavPageLink({ href, label, icon, selected }: { href: string; label: string; icon: ReactNode; selected: boolean }) {
@@ -181,7 +194,7 @@ export function SideNav({
 }) {
   const network = useNetwork();
   const slots = useSlots().data;
-  const { yours, others } = railChains(binaries, place.chain, slots ? new Set(slots.keys()) : null);
+  const { yours, others } = chainLists(binaries, place.chain, slots ? new Set(slots.keys()) : null);
   const l1Open = place.chain === '' && !place.drivechain;
   const pages = (chain: string) =>
     chainPages(chain).map((p) => {
@@ -223,7 +236,7 @@ export function SideNav({
               <NavChain
                 href={chainPath(b.name)}
                 label={chainTitle(b)}
-                title={chainNodeStatus(b).label}
+                title={publicMode ? undefined : chainNodeStatus(b).label}
                 selected={place.chain === b.name}
                 tile={
                   <ChainTile
@@ -257,7 +270,7 @@ export function SideNav({
 export function useSearchEntries(binaries: BinaryStatusMsg[] | null, sidechains: boolean): SearchEntry[] {
   const menu = useMenuEntries();
   return useMemo(() => {
-    const chains = sidechains ? railChains(binaries, '', null).yours : [];
+    const chains = sidechains ? chainLists(binaries, '', null).yours : [];
     return [
       { label: 'Home', href: '/' },
       { label: 'Activity', href: walletPath },
@@ -364,9 +377,11 @@ export function NodeFacts({ state }: { state: NodeState }) {
           <span>{price}</span>
         </div>
       )}
-      <div className="flex justify-end empty:hidden">
-        <NewBlockButton />
-      </div>
+      {!publicMode && (
+        <div className="flex justify-end empty:hidden">
+          <NewBlockButton />
+        </div>
+      )}
     </div>
   );
 }
@@ -522,7 +537,7 @@ export function ChainPickerButton({
   onClick: () => void;
 }) {
   const network = useNetwork();
-  const binary = binaries?.find((b) => b.name === place.chain);
+  const binary = (publicMode ? publicChainList : binaries)?.find((b) => b.name === place.chain);
   const name = place.chain === '' ? network.ticker.name : binary ? chainTitle(binary) : place.chain;
   return (
     <button type="button" aria-label="Chains" className="flex min-w-0 items-center gap-2.5 text-left" onClick={onClick}>
@@ -664,10 +679,10 @@ export function ChainPickerSheet({
   onClose: () => void;
 }) {
   const network = useNetwork();
-  const downloads = useDownloadsStream();
+  const downloads = useDownloads();
   const slots = useSlots().data;
   const [node, setNode] = useState(false);
-  const { yours, others } = railChains(binaries, place.chain, slots ? new Set(slots.keys()) : null);
+  const { yours, others } = chainLists(binaries, place.chain, slots ? new Set(slots.keys()) : null);
   const download = (b: BinaryStatusMsg) => {
     const type = binaryTypeOf(b.name);
     return type === null ? undefined : downloads.get(type);
@@ -706,7 +721,7 @@ export function ChainPickerSheet({
                 href={chainPath(b.name)}
                 leading={<ChainTile selected={b.name === place.chain} tone={chainTone(b)} icon={<ChainIcon name={b.name} size={18} />} />}
                 title={chainTitle(b)}
-                subtitle={`Slot ${b.slot} · ${chainNodeStatus(b, undefined, download(b)).label}`}
+                subtitle={publicMode ? `Slot ${b.slot}` : `Slot ${b.slot} · ${chainNodeStatus(b, undefined, download(b)).label}`}
                 selected={b.name === place.chain}
                 onClick={close}
               />

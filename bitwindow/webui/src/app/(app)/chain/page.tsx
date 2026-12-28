@@ -1,13 +1,11 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ChainPage } from '@/components/chain';
+import { PublicChainPage } from '@/components/wallet-pages';
+import { publicMode } from '@/lib/mode';
 
 export const metadata: Metadata = { title: 'Sidechain · BitWindow' };
 
 export default function Page() {
-  return (
-    <Suspense>
-      <ChainPage />
-    </Suspense>
-  );
+  return <Suspense>{publicMode ? <PublicChainPage /> : <ChainPage />}</Suspense>;
 }

@@ -36,12 +36,18 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { browserSession } from '@/lib/browser-session';
+import { pageInMode, publicMode, walletNetworkName } from '@/lib/mode';
 import { morePath, type NavPlace, navPlace } from '@/lib/nav';
+import { unlockPath, welcomePath } from '@/lib/onboarding';
+import { useBrowserState } from '@/lib/wallet-hooks';
+import { NotInMode } from '@/components/wallet-pages';
 import { usePhone } from '@/lib/phone';
 import {
   useBalanceStream,
   useBinariesStream,
   useNetwork,
+  useSync,
   useSyncStream,
   useWalletStatus,
   useWallets,
@@ -50,6 +56,11 @@ import { chainTitle, sidechainsOnNetwork } from '@/lib/sidechains';
 import { hasSession, subscribeSession } from '@/lib/token';
 
 export function Shell({ children }: { children: ReactNode }) {
+  return publicMode ? <PublicShell>{children}</PublicShell> : <NodeOwnerShell>{children}</NodeOwnerShell>;
+}
+
+/** The shell of node mode: the pages need a web session of drivechaind. */
+function NodeOwnerShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const signedIn = useSyncExternalStore(subscribeSession, hasSession, () => null);
   useEffect(() => {
@@ -64,6 +75,60 @@ export function Shell({ children }: { children: ReactNode }) {
     <Suspense>
       <NodeShell>{children}</NodeShell>
     </Suspense>
+  );
+}
+
+/** The shell of public mode: the pages need the unlocked wallet of this browser. */
+export function PublicShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const state = useBrowserState();
+  const target = state.kind === 'none' ? welcomePath : state.kind === 'locked' ? unlockPath : null;
+  useEffect(() => {
+    if (target) {
+      router.replace(target);
+    }
+  }, [target, router]);
+  if (state.kind === 'error') {
+    return <InlineError>{state.message}</InlineError>;
+  }
+  if (state.kind !== 'unlocked') {
+    return <div className="h-screen bg-canvas" />;
+  }
+  return (
+    <Suspense>
+      <UnlockedPublicShell>{children}</UnlockedPublicShell>
+    </Suspense>
+  );
+}
+
+function UnlockedPublicShell({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const router = useRouter();
+  const sync = useSync();
+  const blocks = sync.data?.mainchain?.blocks;
+  const state: NodeState = sync.error
+    ? { tone: 'error', text: errorText(sync.error) }
+    : blocks === undefined
+      ? { tone: 'warning', text: 'Connecting' }
+      : { tone: 'success', text: `Block ${blocks}` };
+  const items: WalletItem[] = [
+    { label: 'Lock Wallet', onSelect: () => {
+      browserSession().lock();
+      router.replace(unlockPath);
+    } },
+    { label: 'Show Recovery Phrase', onSelect: () => router.push('/settings') },
+  ];
+  return (
+    <ModernLayout
+      path={path}
+      binaries={null}
+      state={state}
+      walletName="Browser Wallet"
+      walletAvatar={(size) => <PlainWalletAvatar size={size} />}
+      walletItems={items}
+    >
+      {pageInMode(path) ? children : <NotInMode />}
+    </ModernLayout>
   );
 }
 
@@ -123,7 +188,7 @@ export function ModernLayout({
   const phone = usePhone();
   const depth = useHistoryDepth(path);
   const network = useNetwork();
-  const sidechains = sidechainsOnNetwork(network.id);
+  const sidechains = sidechainsOnNetwork(publicMode ? walletNetworkName : network.id);
   const entries = useSearchEntries(binaries, sidechains);
   const [search, setSearch] = useState(false);
   const [picker, setPicker] = useState(false);
@@ -197,7 +262,7 @@ function PhoneHeader({
   return (
     <header className="flex shrink-0 items-center justify-between gap-3 px-4 pt-[max(8px,env(safe-area-inset-top))] pb-2">
       <ChainPickerButton place={place} binaries={binaries} walletName={walletName} onClick={onPicker} />
-      <NotificationBell />
+      {!publicMode && <NotificationBell />}
     </header>
   );
 }
