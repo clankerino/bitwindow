@@ -79,6 +79,18 @@ export function priceSeries(res: GetPriceHistoryResponse): PriceSeries | null {
   return { bucketMs, candles, points, open: res.first?.usd ?? candles[0].open };
 }
 
+/** An SVG path of the prices of points in a width by height box, with pad px free at the top and the bottom. */
+export function sparkPath(points: readonly LinePoint[], width: number, height: number, pad: number): string {
+  const prices = points.map((p) => p.usd);
+  const low = Math.min(...prices);
+  const span = Math.max(...prices) - low;
+  const first = points[0].at;
+  const time = points[points.length - 1].at - first;
+  const x = (at: number) => (time > 0 ? ((at - first) / time) * width : width / 2);
+  const y = (usd: number) => (span > 0 ? pad + (height - 2 * pad) * (1 - (usd - low) / span) : height / 2);
+  return points.map((p, i) => `${i ? 'L' : 'M'}${x(p.at).toFixed(1)} ${y(p.usd).toFixed(1)}`).join(' ');
+}
+
 /** "up" from no change, else "down". */
 export function trendOf(change: number): Trend {
   return change >= 0 ? 'up' : 'down';
