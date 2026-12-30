@@ -260,6 +260,8 @@ export interface TruthcoinUtxo {
   /** Truthcoin key index of `address`. */
   keyIndex: number;
   withdrawal?: UtxoWithdrawal;
+  /** The input of a signed reveal. A buy spends it only when no other coin can pay. */
+  held?: boolean;
 }
 
 /** An output that a Truthcoin transaction spends. */
@@ -400,6 +402,25 @@ export function truthcoinTrade(
   traderKeyIndex?: number,
 ): Uint8Array {
   return withFunds(() => wasm.truthcoinTrade(walletSeed, utxos, trade, traderKeyIndex));
+}
+
+/** A signed buy, as the JSON bytes of each transaction. It spends one output of exactly its max cost and miner fee. */
+export type TruthcoinSignedBuy =
+  /** `split` pays that output: broadcast it first. */
+  | { split: Uint8Array; trade: Uint8Array }
+  /** The coin at index `coin` of the utxos holds that output already. */
+  | { coin: number; trade: Uint8Array };
+
+/** Signed buy. A split pays its input to the key `traderKeyIndex` at `feeRate`, with its change to `changeAddress`. */
+export function truthcoinBuy(
+  walletSeed: Uint8Array,
+  utxos: TruthcoinUtxo[],
+  trade: TruthcoinTrade,
+  traderKeyIndex: number,
+  feeRate: bigint,
+  changeAddress: Uint8Array,
+): TruthcoinSignedBuy {
+  return withFunds(() => wasm.truthcoinBuy(walletSeed, utxos, trade, traderKeyIndex, feeRate, changeAddress));
 }
 
 /**
