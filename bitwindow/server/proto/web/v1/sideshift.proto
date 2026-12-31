@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package web.v1;
+
+// Buy and sell of the coin of the network through SideShift.ai, for the
+// browser wallet. The server sends each call to SideShift.ai with the IP of
+// the browser. It does not store or log an address or a shift.
+service SideShiftService {
+  // Whether the server has SideShift.ai, and whether SideShift.ai lets the
+  // browser make shifts.
+  rpc GetPermissions(GetPermissionsRequest) returns (GetPermissionsResponse);
+  // The coins and networks of SideShift.ai.
+  rpc ListCoins(ListCoinsRequest) returns (ListCoinsResponse);
+  // The rate and the deposit limits of a pair.
+  rpc GetPair(GetPairRequest) returns (GetPairResponse);
+  // Makes a variable rate shift. One side must be ECX on the ecx network.
+  rpc CreateShift(CreateShiftRequest) returns (CreateShiftResponse);
+  // The state of a shift.
+  rpc GetShift(GetShiftRequest) returns (GetShiftResponse);
+}
+
+message GetPermissionsRequest {}
+
+message GetPermissionsResponse {
+  // False when the server has no SideShift.ai account.
+  bool configured = 1;
+  // False when SideShift.ai refuses shifts from the country of the browser.
+  bool create_shift = 2;
+}
+
+message ListCoinsRequest {}
+
+message ListCoinsResponse {
+  // One asset for each coin and network.
+  repeated SideShiftAsset assets = 1;
+}
+
+// A coin on one network.
+message SideShiftAsset {
+  // The ticker, such as "USDT".
+  string coin = 1;
+  // The network, such as "tron".
+  string network = 2;
+  // The name of the coin, such as "Tether".
+  string name = 3;
+  // SideShift.ai takes no deposits of the asset now.
+  bool deposit_offline = 4;
+  // SideShift.ai sends no payouts of the asset now.
+  bool settle_offline = 5;
+  // The network needs a memo with each payment.
+  bool memo = 6;
+}
+
+// A coin on one network, as a shift side. Coin is a ticker of 1 to 20
+// letters and digits. Network is 1 to 40 lower case letters, digits and "-".
+message SideShiftCoin {
+  string coin = 1;
+  string network = 2;
+}
+
+message GetPairRequest {
+  SideShiftCoin deposit = 1;
+  SideShiftCoin settle = 2;
+  // The deposit amount in coins, such as "10.5". Empty gives the rate of
+  // about 500 USD.
+  string amount = 3;
+}
+
+message GetPairResponse {
+  // Settle coins for one deposit coin, after network fees.
+  string rate = 1;
+  // The smallest deposit, in coins.
+  string min = 2;
+  // The largest deposit, in coins.
+  string max = 3;
+}
+
+message CreateShiftRequest {
+  SideShiftCoin deposit = 1;
+  SideShiftCoin settle = 2;
+  // The address that gets the settle coins. The server does not store it.
+  string settle_address = 3;
+  // The address that gets a refund, or empty. The server does not store it.
+  string refund_address = 4;
+}
+
+message CreateShiftResponse {
+  SideShiftShift shift = 1;
+}
+
+message GetShiftRequest {
+  // The shift ID: 1 to 64 letters and digits.
+  string id = 1;
+}
+
+message GetShiftResponse {
+  SideShiftShift shift = 1;
+}
+
+// A shift as SideShift.ai shows it. Amounts are in coins.
+message SideShiftShift {
+  string id = 1;
+  // The SideShift.ai status, such as "waiting", "processing", "settling" or
+  // "settled".
+  string status = 2;
+  SideShiftCoin deposit = 3;
+  SideShiftCoin settle = 4;
+  // The address that takes the deposit.
+  string deposit_address = 5;
+  string deposit_min = 6;
+  string deposit_max = 7;
+  // Empty until SideShift.ai sees the deposit.
+  string deposit_amount = 8;
+  // Empty until SideShift.ai sends the settle coins.
+  string settle_amount = 9;
+}

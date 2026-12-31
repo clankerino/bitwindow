@@ -45,6 +45,7 @@ inputs:
       - ../server/proto/web/v1/faucet.proto
       - ../server/proto/web/v1/passkey.proto
       - ../server/proto/web/v1/price.proto
+      - ../server/proto/web/v1/sideshift.proto
       - ../server/proto/web/v1/user_data.proto
       - ../server/proto/web/v1/vault.proto
       - ../server/proto/web/v1/wallet_data.proto
