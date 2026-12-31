@@ -24,6 +24,7 @@ import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/ne
 import { ChainActivityCard, FireplaceStrip, QuoteBar, SoftForksCard } from '@/components/overview';
 import { MoveReceipt, useActivity } from '@/components/sidechain-activity';
 import { MovePanel } from '@/components/sidechain-move';
+import { BuyPanel, SellPanel, useSideShiftShown } from '@/components/sideshift';
 import { SidechainsCompact } from '@/components/sidechains';
 import { cx } from '@/components/ui';
 import { useWalletPanels } from '@/components/wallet-receipt';
@@ -513,7 +514,7 @@ function WidgetSizePanel({
 }
 
 /** The top of Home: the balance, the round actions and the total of every chain. */
-function HomeHero() {
+export function HomeHero() {
   const router = useAppRouter();
   const panels = useHomePanels();
   const network = useNetwork();
@@ -525,6 +526,7 @@ function HomeHero() {
   const coins = useGetCoins();
   const miner = useMiningStore();
   const sidechains = sidechainsOnNetwork(network.id);
+  const sideShift = useSideShiftShown();
   const noWallet = wallets.data !== undefined && wallets.data.wallets.length === 0;
   const error = balance.error ? balance.error.message : null;
   const b = !noWallet && !error ? balance.data : undefined;
@@ -550,6 +552,12 @@ function HomeHero() {
               label="Peg"
               onClick={() => panels.show((close) => <MovePanel slot={null} withdraw={false} onClose={close} />, true)}
             />}
+          {sideShift && (
+            <Action icon="plus" label="Buy" onClick={() => panels.show((close) => <BuyPanel onClose={close} />)} />
+          )}
+          {sideShift && (
+            <Action icon="minus" label="Sell" onClick={() => panels.show((close) => <SellPanel onClose={close} />)} />
+          )}
           {coins.shown && (
             <Action icon="coins" label="Get Coins" loading={coins.claiming} onClick={() => void coins.claim()} />
           )}

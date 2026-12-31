@@ -5,6 +5,7 @@ import { Chain, ChainService, type FeeEstimate } from '@/gen/web/v1/chain_pb';
 import { CoinshiftService } from '@/gen/web/v1/coinshift_pb';
 import { FaucetService } from '@/gen/web/v1/faucet_pb';
 import { PriceService } from '@/gen/web/v1/price_pb';
+import { SideShiftService } from '@/gen/web/v1/sideshift_pb';
 import { equalBytes, fromHex, toHex } from '@/lib/wallet/bytes';
 import type { PublicReadClient } from '@/lib/wallet/public-read';
 import type { BrowserWalletApi } from '@/lib/wallet/types';
@@ -117,6 +118,11 @@ export class PublicSession {
   /** The coin price history of the server. */
   get prices(): Client<typeof PriceService> {
     return createClient(PriceService, this.deps.vault.transport);
+  }
+
+  /** The SideShift.ai Buy and Sell calls of the server. */
+  get sideshift(): Client<typeof SideShiftService> {
+    return createClient(SideShiftService, this.deps.vault.transport);
   }
 
   /** The node reads of the server. */
