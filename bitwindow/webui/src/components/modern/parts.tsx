@@ -802,6 +802,35 @@ export function Action({
   );
 }
 
+/** A numbered step in the style of a FactRow. A done step shows a check in place of its number. */
+export function StepRow({
+  step,
+  title,
+  subtitle,
+  done = false,
+  dim = false,
+}: {
+  step: number;
+  title: string;
+  subtitle?: string;
+  done?: boolean;
+  dim?: boolean;
+}) {
+  return (
+    <div className={cx('flex items-center gap-3 py-2.5', dim && 'opacity-50')}>
+      {done ? (
+        <IconCircle icon="check" />
+      ) : (
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-canvas text-[16px] text-ink">{step}</span>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="truncate text-[16px] leading-[1.25]">{title}</div>
+        {subtitle !== undefined && <div className="line-clamp-2 min-h-[2.5em] text-[14px] leading-[1.25] text-ink-2">{subtitle}</div>}
+      </div>
+    </div>
+  );
+}
+
 /** Grey rows for a list that loads. */
 export function SkeletonRows({ label, count = 3 }: { label: string; count?: number }) {
   return (

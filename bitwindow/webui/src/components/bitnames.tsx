@@ -27,13 +27,14 @@ import {
   SkeletonRows,
   StatCard,
   Link as TextLink,
+  StepRow,
   ValueRow,
 } from '@/components/modern/parts';
 import { Receipt, type ReceiptStep, receiptTime } from '@/components/modern/receipt';
 import { MovePanel } from '@/components/sidechain-move';
 import { TransactionNoteDialog } from '@/components/transaction-note';
 import { TxidRow } from '@/components/txid-row';
-import { copyText, cx } from '@/components/ui';
+import { copyText } from '@/components/ui';
 import { type BitName, BitNameEventKind } from '@/gen/web/v1/bitnames_pb';
 import { useAppRouter } from '@/lib/app-router';
 import { type BitNamesView, bitnamesPath, type ClaimState, daysText, findResult, hostWithPort } from '@/lib/bitnames';
@@ -613,23 +614,6 @@ export function NicknameGuide({ onClose, onFind, onDeposit }: { onClose: () => v
         )
       }
     />
-  );
-}
-
-/** A numbered step in the style of a FactRow. A done step shows a check in place of its number. */
-function StepRow({ step, title, subtitle, done = false, dim = false }: { step: number; title: string; subtitle: string; done?: boolean; dim?: boolean }) {
-  return (
-    <div className={cx('flex items-center gap-3 py-2.5', dim && 'opacity-50')}>
-      {done ? (
-        <IconCircle icon="check" />
-      ) : (
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-canvas text-[16px] text-ink">{step}</span>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="truncate text-[16px] leading-[1.25]">{title}</div>
-        <div className="line-clamp-2 min-h-[2.5em] text-[14px] leading-[1.25] text-ink-2">{subtitle}</div>
-      </div>
-    </div>
   );
 }
 
